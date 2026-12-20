@@ -2,16 +2,20 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { EstimateResponse } from '@/types/cloudwise';
 
+interface JsPdfWithAutoTable extends jsPDF {
+  lastAutoTable?: { finalY: number };
+}
+
 function formatRs(amount: number): string {
   return `Rs. ${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
 export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: string): void {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as JsPdfWithAutoTable;
   const { workload, recommendation, costComparison, elasticity } = estimate;
 
   // Header Banner
-  doc.setFillColor(10, 22, 51); // Deep Navy
+  doc.setFillColor(10, 22, 51);
   doc.rect(0, 0, 210, 32, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
@@ -69,8 +73,7 @@ export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: strin
     styles: { fontSize: 9 },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc.lastAutoTable?.finalY ?? y + 30) + 10;
 
   // Section 2: Cloud Recommendations
   doc.setFontSize(13);
@@ -91,8 +94,7 @@ export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: strin
     columnStyles: { 0: { cellWidth: 34 }, 1: { cellWidth: 32 } },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc.lastAutoTable?.finalY ?? y + 30) + 10;
 
   // Section 3: Monthly Cost Comparison
   doc.setFontSize(13);
@@ -116,8 +118,7 @@ export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: strin
     styles: { fontSize: 8.5 },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 8;
+  y = (doc.lastAutoTable?.finalY ?? y + 40) + 8;
 
   // Bonus Mixed Plan & Break-Even Summary
   doc.setFontSize(11);
@@ -131,7 +132,10 @@ export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: strin
   doc.text(splitMixed, 14, y);
   y += splitMixed.length * 4.5 + 2;
 
-  const splitBreakEven = doc.splitTextToSize(`Break-Even Analysis: ${costComparison.breakEven.summary}`, 182);
+  const splitBreakEven = doc.splitTextToSize(
+    `Break-Even Analysis: ${costComparison.breakEven.summary}`,
+    182
+  );
   doc.text(splitBreakEven, 14, y);
   y += splitBreakEven.length * 4.5 + 6;
 
@@ -170,7 +174,6 @@ export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: strin
     styles: { fontSize: 9 },
   });
 
-  // Footer
   const pageCount = doc.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
@@ -183,6 +186,9 @@ export function exportScenarioPdf(estimate: EstimateResponse, scenarioId?: strin
     );
   }
 
-  const safeSlug = workload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const safeSlug = workload.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
   doc.save(`cloudwise-report-${safeSlug || 'scenario'}.pdf`);
 }
